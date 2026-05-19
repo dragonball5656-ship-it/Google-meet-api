@@ -5,7 +5,7 @@ from google.oauth2.credentials import Credentials
 from google_auth_oauthlib.flow import InstalledAppFlow
 from googleapiclient.discovery import build
 
-SCOPES = ["https://www.googleapis.com/auth/documents"]
+SCOPES = ["https://www.googleapis.com/auth/meetings.space.created"]
 
 def get_credentials():
     creds = None
@@ -28,37 +28,19 @@ def get_credentials():
 
     return creds
 
-def create_doc_with_text(title, text):
+def create_meet_space():
     creds = get_credentials()
-    service = build("docs", "v1", credentials=creds)
 
-    document = service.documents().create(
-        body={"title": title}
+    service = build("meet", "v2", credentials=creds)
+
+    space = service.spaces().create(
+        body={}
     ).execute()
 
-    document_id = document["documentId"]
-
-    requests = [
-        {
-            "insertText": {
-                "location": {
-                    "index": 1
-                },
-                "text": text
-            }
-        }
-    ]
-
-    service.documents().batchUpdate(
-        documentId=document_id,
-        body={"requests": requests}
-    ).execute()
-
-    print("作成完了")
-    print("URL:", f"https://docs.google.com/document/d/{document_id}/edit")
+    print("Google Meet スペースを作成しました")
+    print("スペース名:", space.get("name"))
+    print("参加リンク:", space.get("meetingUri"))
+    print("会議コード:", space.get("meetingCode"))
 
 if __name__ == "__main__":
-    create_doc_with_text(
-        "Pythonで作成したドキュメント",
-        "こんにちは。\nGoogle Docs APIで作成した文章です。"
-    )
+    create_meet_space()
