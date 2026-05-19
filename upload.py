@@ -4,53 +4,61 @@ from google.auth.transport.requests import Request
 from google.oauth2.credentials import Credentials
 from google_auth_oauthlib.flow import InstalledAppFlow
 from googleapiclient.discovery import build
-from googleapiclient.http import MediaFileUpload
 
-SCOPES = ["https://www.googleapis.com/auth/drive.file"]
-SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
-CLIENT_SECRETS_FILE = os.path.join(SCRIPT_DIR, "client_secret.json")
-TOKEN_FILE = os.path.join(SCRIPT_DIR, "token.json")
+SCOPES = ["https://www.googleapis.com/auth/documents"]
 
 def get_credentials():
     creds = None
 
-    if os.path.exists(TOKEN_FILE):
-        creds = Credentials.from_authorized_user_file(TOKEN_FILE, SCOPES)
+    if os.path.exists("token.json"):
+        creds = Credentials.from_authorized_user_file("token.json", SCOPES)
 
     if not creds or not creds.valid:
         if creds and creds.expired and creds.refresh_token:
             creds.refresh(Request())
         else:
             flow = InstalledAppFlow.from_client_secrets_file(
-                CLIENT_SECRETS_FILE,
+                "credentials.json",
                 SCOPES
             )
             creds = flow.run_local_server(port=0)
 
-        with open(TOKEN_FILE, "w") as token:
+        with open("token.json", "w") as token:
             token.write(creds.to_json())
 
     return creds
 
-def upload_file(file_path):
+def create_doc_with_text(title, text):
     creds = get_credentials()
-    service = build("drive", "v3", credentials=creds)
+    service = build("docs", "v1", credentials=creds)
 
-    file_metadata = {
-        "name": os.path.basename(file_path)
-    }
-
-    media = MediaFileUpload(file_path, resumable=True)
-
-    uploaded_file = service.files().create(
-        body=file_metadata,
-        media_body=media,
-        fields="id, name"
+    document = service.documents().create(
+        body={"title": title}
     ).execute()
 
-    print("アップロード完了")
-    print("ファイル名:", uploaded_file["name"])
-    print("ファイルID:", uploaded_file["id"])
+    document_id = document["documentId"]
+
+    requests = [
+        {
+            "insertText": {
+                "location": {
+                    "index": 1
+                },
+                "text": text
+            }
+        }
+    ]
+
+    service.documents().batchUpdate(
+        documentId=document_id,
+        body={"requests": requests}
+    ).execute()
+
+    print("作成完了")
+    print("URL:", f"https://docs.google.com/document/d/{document_id}/edit")
 
 if __name__ == "__main__":
-    upload_file(os.path.join(SCRIPT_DIR, "sample.txt"))
+    create_doc_with_text(
+        "Pythonで作成したドキュメント",
+        "こんにちは。\nGoogle Docs APIで作成した文章です。"
+    )
